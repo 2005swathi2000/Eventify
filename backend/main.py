@@ -7,7 +7,8 @@ from app.api.auth import router as auth_router
 from app.api.bookings import router as bookings_router
 from app.api.events import router as events_router
 from app.core.config import get_settings
-from app.core.database import init_db
+from app.core.database import SessionLocal, init_db
+from app.core.seed import seed_development_data
 
 settings = get_settings()
 
@@ -15,6 +16,12 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    if settings.ENABLE_DEV_SEED:
+        db = SessionLocal()
+        try:
+            seed_development_data(db)
+        finally:
+            db.close()
     yield
 
 

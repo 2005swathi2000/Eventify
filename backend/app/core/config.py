@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     SEED_ADMIN_NAME: str = "Eventify Admin"
-    SEED_ADMIN_EMAIL: str = "admin@eventify.local"
+    SEED_ADMIN_EMAIL: str = "admin@eventify.com"
     SEED_ADMIN_PASSWORD: str = "Admin@Eventify123!"
     ENABLE_DEV_SEED: bool = False
 

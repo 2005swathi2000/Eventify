@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
-from typing import Annotated, Optional
+from typing import Any, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.validators import require_strict_int
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -25,7 +27,12 @@ class EventCreate(BaseModel):
     description: str = Field(..., min_length=1, max_length=5000)
     event_datetime: datetime
     ticket_price: float = Field(..., ge=0)
-    available_seats: Annotated[int, StrictInt(), Field(ge=0)]
+    available_seats: int = Field(..., ge=0)
+
+    @field_validator("available_seats", mode="before")
+    @classmethod
+    def strict_seats(cls, v: Any) -> int:
+        return require_strict_int(v, "available_seats")
 
     @field_validator("event_code")
     @classmethod
@@ -51,7 +58,14 @@ class EventUpdate(BaseModel):
     description: Optional[str] = Field(default=None, min_length=1, max_length=5000)
     event_datetime: Optional[datetime] = None
     ticket_price: Optional[float] = Field(default=None, ge=0)
-    available_seats: Optional[Annotated[int, StrictInt(), Field(ge=0)]] = None
+    available_seats: Optional[int] = Field(default=None, ge=0)
+
+    @field_validator("available_seats", mode="before")
+    @classmethod
+    def strict_seats(cls, v: Any) -> Optional[int]:
+        if v is None:
+            return None
+        return require_strict_int(v, "available_seats")
 
     @field_validator("event_code")
     @classmethod

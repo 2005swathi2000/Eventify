@@ -28,6 +28,7 @@ build/
 .vite/
 coverage/
 *.local
+*.tsbuildinfo
 
 # IDE / OS
 .vscode/

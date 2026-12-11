@@ -4,7 +4,7 @@ from sqlalchemy import text, update
 from sqlalchemy.orm import Session
 
 from app.core.database import utc_now
-from app.core.exceptions import BadRequestError, NotFoundError
+from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.models.booking import Booking
 from app.models.event import Event
 from app.repositories.booking_repository import BookingRepository
@@ -96,3 +96,46 @@ class BookingService:
 
     def get_my_bookings(self, *, user_id: int) -> List[Booking]:
         return self.booking_repo.list_by_user(user_id)
+
+    def cancel_booking(self, *, user_id: int, booking_id: int) -> Booking:
+        try:
+            self._begin_write_transaction()
+            booking = self.booking_repo.get_by_id(booking_id)
+            if booking is None:
+                raise NotFoundError(f"Booking with id {booking_id} not found")
+
+            if booking.user_id != user_id:
+                raise ForbiddenError("Only the booking owner can cancel this booking")
+
+            if booking.status == "cancelled":
+                raise BadRequestError("Booking is already cancelled")
+
+            now = utc_now()
+            if booking.event is None or booking.event.event_datetime <= now:
+                raise BadRequestError("Cannot cancel a booking after the event has started")
+
+            # Atomic status transition ensures seats are restored at most once
+            cancel_stmt = (
+                update(Booking)
+                .where(Booking.id == booking_id, Booking.status == "confirmed")
+                .values(status="cancelled")
+            )
+            cancel_result = self.db.execute(cancel_stmt)
+            if cancel_result.rowcount != 1:
+                raise BadRequestError("Booking is already cancelled")
+
+            restore_stmt = (
+                update(Event)
+                .where(Event.id == booking.event_id)
+                .values(
+                    available_seats=Event.available_seats + booking.tickets,
+                    updated_at=now,
+                )
+            )
+            self.db.execute(restore_stmt)
+            self.db.commit()
+            self.db.expire_all()
+            return self.booking_repo.get_by_id(booking_id)
+        except Exception:
+            self.db.rollback()
+            raise

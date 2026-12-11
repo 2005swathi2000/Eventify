@@ -56,3 +56,17 @@ def get_my_bookings(
     current_user: User = Depends(get_current_user),
 ):
     return BookingService(db).get_my_bookings(user_id=current_user.id)
+
+
+@router.post(
+    "/bookings/{booking_id}/cancel",
+    response_model=BookingResponse,
+    status_code=status.HTTP_200_OK,
+)
+def cancel_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    user_id = current_user.id
+    return BookingService(db).cancel_booking(user_id=user_id, booking_id=booking_id)
